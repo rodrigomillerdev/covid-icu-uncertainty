@@ -2,7 +2,7 @@
 
 Previsão de internação em UTI com dados reais do Hospital Sírio-Libanês (385 internações), usando só as primeiras 2 horas de cada paciente. O notebook quantifica também a incerteza de cada previsão.
 
-![Trajetórias dos pacientes em 3D no espaço dos componentes principais](docs/img/covid_trajetorias.gif)
+![Trajetórias dos pacientes em 3D no espaço dos componentes principais](docs/media/trajetorias.webp)
 
 `Python` · `pandas` · `scikit-learn` · `SciPy` · predição conformal · gráficos 3D interativos em HTML (`GSAP` · `Motion` · `Tailwind`)
 
@@ -20,7 +20,7 @@ Previsão de internação em UTI com dados reais do Hospital Sírio-Libanês (38
 
 Sem o vazamento, o modelo acerta bem menos do que os notebooks públicos costumam mostrar. A predição conformal deixa isso explícito: com 90 % de garantia, a maioria dos pacientes cai no conjunto "UTI ou não UTI", ou seja, os dados das primeiras 2 horas não bastam para separá-los. E quando faltam exames os modelos concordam mais, não menos: sem exames, as árvores decidem quase só pela idade, o que é estável entre as reamostras. Uma previsão estável não é necessariamente bem informada.
 
-![Nuvem 3D de risco × incerteza × famílias de exames ausentes](docs/img/covid_incerteza.gif)
+![Nuvem 3D de risco × incerteza × famílias de exames ausentes](docs/media/incerteza.webp)
 
 ## O que tem no notebook
 
@@ -36,6 +36,8 @@ Sem o vazamento, o modelo acerta bem menos do que os notebooks públicos costuma
 | Painel da coorte | Superfície de risco |
 |---|---|
 | ![Painel com os números da coorte](docs/img/01_painel_coorte.png) | ![Superfície 3D de risco por idade e linfócitos](docs/img/07_superficie_risco.png) |
+
+Vídeos em MP4: [trajetórias 3D](docs/media/trajetorias.mp4) · [nuvem de incerteza](docs/media/incerteza.mp4)
 
 Os 11 gráficos são HTML interativos que rodam dentro do Jupyter. O GitHub não executa JavaScript na prévia do notebook, então para interagir rode o notebook ou abra os arquivos de [`notebooks/figs/p02/`](notebooks/figs/p02) no navegador.
 
