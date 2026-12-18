@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curva de decisão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --color-ink-950: #07090b; --color-ink-900: #0c0f12; --color-ink-800: #141920;
+    --color-bone-50: #f3f1ea; --color-bone-100: #e4e1d8; --color-bone-200: #cfccc2;
+    --color-bone-300: #b3b0a6; --color-bone-400: #8f8c83; --color-bone-500: #6f6c65;
+    --color-signal: #8ef0c8; --color-coral: #ff7a59; --color-line: rgb(255 255 255 / 0.08);
+    --color-alta: #338ced; --color-uti: #e76624; --color-verde: #00a888;
+  }
+  @layer base {
+    html { background: var(--color-ink-950); color: var(--color-bone-100); color-scheme: dark;
+           -webkit-font-smoothing: antialiased; font-family: var(--font-sans); }
+    ::selection { background: rgb(142 240 200 / 0.3); }
+  }
+  @utility card { @apply rounded-3xl border border-line bg-white/[0.025]; }
+  @utility eyebrow { @apply font-mono text-[10px] uppercase tracking-[0.18em] text-bone-500; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  input[type=range] { accent-color: var(--color-signal); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@15.0.3/dist/motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@1.92.0/dist/umd/lucide.min.js"></script>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body class="min-h-screen bg-ink-950 p-4 antialiased sm:p-5">
+
+<div class="grid gap-3 lg:grid-cols-12">
+  <section class="card p-6 lg:col-span-7" data-revelar>
+    <p class="eyebrow flex items-center gap-2"><i data-lucide="scale" class="size-3.5"></i> Benefício líquido × limiar</p>
+    <svg id="graf" class="mt-4 w-full overflow-visible" viewBox="0 0 460 300" role="img" aria-label="Curva de decisão"></svg>
+    <div class="mt-3 flex items-center gap-4">
+      <label for="lim" class="shrink-0 text-sm text-bone-200">limiar</label>
+      <input id="lim" type="range" min="0" step="1" class="w-full" aria-label="limiar de risco">
+      <span id="lim-v" class="w-24 shrink-0 text-right font-mono text-lg tabular-nums text-bone-50"></span>
+    </div>
+    <p id="trade" class="mt-2 text-xs text-bone-400"></p>
+  </section>
+  <section class="card p-6 lg:col-span-5" data-revelar>
+    <p class="eyebrow flex items-center gap-2"><i data-lucide="users" class="size-3.5"></i> A cada 100 pacientes · <span id="pm"></span></p>
+    <div id="pontos" class="mt-4 grid grid-cols-10 gap-1.5"></div>
+    <div id="quad" class="mt-5 grid grid-cols-2 gap-2"></div>
+  </section>
+</div>
+
+<script id="dados" type="application/json">{"limiares":[0.05,0.06,0.07,0.08,0.09,0.1,0.11,0.12,0.13,0.14,0.15,0.16,0.17,0.18,0.19,0.2,0.21,0.22,0.23,0.24,0.25,0.26,0.27,0.28,0.29,0.3,0.31,0.32,0.33,0.34,0.35,0.36,0.37,0.38,0.39,0.4,0.41,0.42,0.43,0.44,0.45,0.46,0.47,0.48,0.49,0.5,0.51,0.52,0.53,0.54,0.55,0.56,0.57,0.58,0.59,0.6,0.61,0.62,0.63,0.64,0.65,0.66,0.67,0.68,0.69,0.7,0.71,0.72,0.73,0.74,0.75,0.76,0.77,0.78,0.79,0.8],"curvas":{"Regressão logística":[0.41688,0.41113,0.40531,0.39943,0.39093,0.38527,0.3796,0.37188,0.36586,0.3607,0.34894,0.34156,0.33319,0.32889,0.32344,0.31516,0.31366,0.30864,0.29767,0.2982,0.27573,0.26269,0.26342,0.25921,0.2477,0.23837,0.22458,0.2178,0.21864,0.21289,0.20745,0.19919,0.19385,0.19318,0.18632,0.17941,0.18428,0.17134,0.16704,0.1724,0.171,0.16798,0.16746,0.15341,0.15003,0.13881,0.13667,0.12299,0.11229,0.11011,0.10576,0.10173,0.10086,0.10252,0.09867,0.08074,0.07867,0.06963,0.06355,0.05477,0.05666,0.05166,0.04361,0.03541,0.03317,0.03494,0.02784,0.01943,0.0106,0.01416,-0.0085,-0.01464,0.00431,-0.00412,-0.01592,-0.02833],"Random forest":[0.43343,0.4274,0.42124,0.41495,0.40852,0.40258,0.39593,0.3899,0.38302,0.37736,0.37127,0.35896,0.3523,0.34692,0.34278,0.33782,0.33388,0.32651,0.31923,0.31206,0.30595,0.29906,0.29229,0.28785,0.27411,0.25658,0.24896,0.24163,0.2402,0.23358,0.23012,0.22858,0.22753,0.22809,0.21794,0.21341,0.20882,0.20797,0.20098,0.20376,0.19959,0.19274,0.19076,0.17891,0.17008,0.15864,0.15286,0.15038,0.14839,0.12846,0.12433,0.12001,0.11318,0.09996,0.0921,0.08215,0.07547,0.06322,0.06837,0.05634,0.06435,0.06216,0.03829,0.04037,0.02568,-0.00094,0.01407,0.01862,0.02885,0.02964,0.03399,0.03022,0.03301,0.03399,0.02833,0.0255],"Gradient boosting":[0.43179,0.42692,0.42182,0.4168,0.40591,0.39534,0.38947,0.38102,0.37703,0.37045,0.36794,0.36369,0.35728,0.35169,0.34372,0.33994,0.33137,0.32585,0.31688,0.31176,0.30973,0.30059,0.29539,0.28864,0.28269,0.2756,0.27228,0.26796,0.25957,0.24715,0.24188,0.23672,0.23216,0.23083,0.2263,0.21813,0.21395,0.20709,0.20536,0.20457,0.1965,0.20071,0.1898,0.18937,0.19208,0.17847,0.1761,0.15958,0.1399,0.14078,0.13503,0.12053,0.10857,0.0974,0.0919,0.07649,0.06639,0.05949,0.04334,0.02959,0.04168,0.02816,0.03717,0.04214,0.02997,0.03022,0.01172,-0.01578,-0.01437,-0.01722,-0.01416,0.00472,-0.01096,-0.01571,-0.00742,-0.01416]},"todos":[0.43343,0.4274,0.42124,0.41495,0.40852,0.40195,0.39523,0.38836,0.38133,0.37414,0.36677,0.35923,0.35151,0.34361,0.3355,0.3272,0.31868,0.30994,0.30098,0.29178,0.28234,0.27264,0.26268,0.25244,0.24191,0.23108,0.21994,0.20847,0.19665,0.18448,0.17193,0.15899,0.14565,0.13187,0.11763,0.10293,0.08772,0.07199,0.05571,0.03885,0.02138,0.00325,-0.01555,-0.03508,-0.05538,-0.07649,-0.09846,-0.12134,-0.1452,-0.17009,-0.1961,-0.22328,-0.25173,-0.28153,-0.31279,-0.34561,-0.38011,-0.41643,-0.45471,-0.49512,-0.53784,-0.58307,-0.63104,-0.68201,-0.73627,-0.79415,-0.85601,-0.9223,-0.99349,-1.07017,-1.15297,-1.24268,-1.34019,-1.44656,-1.56306,-1.69122],"modelos":["Regressão logística","Random forest","Gradient boosting"],"cores":["#338ced","#00a888","#e76624"],"contagens":[[162,182,8,1],[162,177,13,1],[162,174,16,1],[162,171,19,1],[160,169,21,3],[158,166,24,5],[158,166,24,5],[157,165,25,6],[157,160,30,6],[156,155,35,7],[156,148,42,7],[156,145,45,7],[155,141,49,8],[154,136,54,9],[153,135,55,10],[153,132,58,10],[151,128,62,12],[150,124,66,13],[148,121,69,15],[147,117,73,16],[146,110,80,17],[143,105,85,20],[142,102,88,21],[140,98,92,23],[139,96,94,24],[138,95,95,25],[137,91,99,26],[136,88,102,27],[133,84,106,30],[130,83,107,33],[129,81,109,34],[128,79,111,35],[126,75,115,37],[125,71,119,38],[124,69,121,39],[121,66,124,42],[120,64,126,43],[118,62,128,45],[117,59,131,46],[117,57,133,46],[116,57,133,47],[116,53,137,47],[114,53,137,49],[113,50,140,50],[112,46,144,51],[109,46,144,54],[109,45,145,54],[104,44,146,59],[99,44,146,64],[99,42,148,64],[99,42,148,64],[96,42,148,67],[94,42,148,69],[91,41,149,72],[90,40,150,73],[87,40,150,76],[86,40,150,77],[83,38,152,80],[80,38,152,83],[78,38,152,85],[76,33,157,87],[74,33,157,89],[72,29,161,91],[68,25,165,95],[64,24,166,99],[62,22,168,101],[58,22,168,105],[51,22,168,112],[49,20,170,114],[48,19,171,115],[46,17,173,117],[46,14,176,117],[43,14,176,120],[37,12,178,126],[35,10,180,128],[35,10,180,128]],"principal":"Gradient boosting","n":353}</script>
+<script type="module">
+
+const D = JSON.parse(document.getElementById("dados").textContent);
+const REDUZIR = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const fmt = (v, d = 0) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v, d = 1) => fmt(v * 100, d) + "%";
+const COR = {"alta": "#338ced", "uti": "#e76624", "verde": "#00a888", "ambar": "#d28e05", "violeta": "#9887ef", "sinal": "#8ef0c8", "coral": "#ff7a59"};
+gsap.registerPlugin(ScrollTrigger);
+const icones = () => lucide.createIcons({ attrs: { "stroke-width": 1.75 } });
+
+/** Contador animado (GSAP) com números em pt-BR. */
+function contar(el, alvo, casas = 0, sufixo = "", duracao = 1.4) {
+  const o = { v: 0 };
+  gsap.to(o, { v: alvo, duration: REDUZIR ? 0 : duracao, ease: "expo.out",
+               onUpdate: () => (el.textContent = fmt(o.v, casas) + sufixo) });
+}
+/** Entrada em cascata dos elementos marcados com data-revelar. */
+function revelar(raiz = document) {
+  gsap.from($$("[data-revelar]", raiz), { y: 18, opacity: 0, duration: REDUZIR ? 0 : 0.7, ease: "expo.out", stagger: 0.05 });
+}
+
+/* Tooltip único, reaproveitado por todos os gráficos */
+const _tip = document.createElement("div");
+_tip.className = "pointer-events-none fixed z-50 max-w-72 rounded-2xl border border-line bg-ink-900/95 px-3 py-2 text-xs leading-relaxed text-bone-100 shadow-2xl backdrop-blur-xl";
+_tip.style.opacity = 0;
+document.body.append(_tip);
+function dica(conteudo, x, y) {
+  if (!conteudo) { _tip.style.opacity = 0; return; }
+  _tip.innerHTML = conteudo; _tip.style.opacity = 1;
+  const r = _tip.getBoundingClientRect();
+  _tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - r.width - 8)) + "px";
+  _tip.style.top = (y + 16 + r.height > innerHeight ? y - r.height - 10 : y + 16) + "px";
+}
+const bolinha = (cor) => `<span style="display:inline-block;width:8px;height:8px;border-radius:9px;background:${cor};margin-right:6px"></span>`;
+
+/** Controle segmentado com a pílula ativa deslizando em mola (Motion). */
+function segmentado(host, opcoes, inicial, aoMudar) {
+  host.className = "relative inline-flex rounded-full border border-line bg-white/[0.03] p-1";
+  const pilula = document.createElement("span");
+  pilula.className = "absolute top-1 bottom-1 rounded-full bg-bone-50";
+  host.append(pilula);
+  const botoes = opcoes.map(([valor, rotulo]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = rotulo; b.dataset.valor = valor;
+    b.className = "relative z-10 rounded-full px-3.5 py-1.5 text-xs font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-signal/70";
+    b.addEventListener("click", () => escolher(valor));
+    host.append(b);
+    return b;
+  });
+  function escolher(valor, instantaneo = false) {
+    botoes.forEach((b) => {
+      const ativo = b.dataset.valor === String(valor);
+      b.classList.toggle("text-ink-950", ativo);
+      b.classList.toggle("text-bone-300", !ativo);
+      b.setAttribute("aria-pressed", ativo);
+      if (ativo) {
+        const alvo = { x: b.offsetLeft - 4, width: b.offsetWidth };
+        if (instantaneo || REDUZIR) { pilula.style.transform = `translateX(${alvo.x}px)`; pilula.style.width = alvo.width + "px"; }
+        else Motion.animate(pilula, alvo, { type: "spring", stiffness: 520, damping: 40 });
+        pilula.style.left = "4px";
+      }
+    });
+    aoMudar?.(valor);
+  }
+  requestAnimationFrame(() => escolher(inicial, true));
+  return escolher;
+}
+
+/** Lenis num painel com rolagem própria; nas pontas, a rolagem volta para o notebook. */
+function lenisLocal(wrapper, content) {
+  const lenis = new Lenis({ wrapper, content, autoRaf: false, smoothWheel: true, lerp: 0.12 });
+  lenis.on("scroll", ScrollTrigger.update);
+  gsap.ticker.add((t) => lenis.raf(t * 1000));
+  gsap.ticker.lagSmoothing(0);
+  addEventListener("wheel", (e) => {
+    if (!wrapper.contains(e.target)) return;
+    const topo = wrapper.scrollTop <= 0 && e.deltaY < 0;
+    const fim = wrapper.scrollTop + wrapper.clientHeight >= wrapper.scrollHeight - 1 && e.deltaY > 0;
+    if (topo || fim) e.stopImmediatePropagation();   // Lenis não vê o evento → o navegador encadeia a rolagem
+  }, { capture: true, passive: true });
+  return lenis;
+}
+
+/* Microinteração: todo botão "afunda" 4 % ao ser pressionado e volta com mola. */
+addEventListener("pointerdown", (e) => {
+  const b = e.target.closest("button");
+  if (!b || REDUZIR) return;
+  Motion.animate(b, { scale: 0.96 }, { duration: 0.08 }).finished.then(() =>
+    Motion.animate(b, { scale: 1 }, { type: "spring", stiffness: 600, damping: 22 }));
+});
+
+/* Utilidades de SVG para os gráficos 2D */
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs = {}, pai) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  pai?.append(el);
+  return el;
+}
+const escala = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
+/** Desenha a curva com o traço "correndo" (GSAP sobre stroke-dashoffset). */
+function desenhar(path, duracao = 1.1, atraso = 0) {
+  const L = path.getTotalLength();
+  path.style.strokeDasharray = L; path.style.strokeDashoffset = REDUZIR ? 0 : L;
+  gsap.to(path.style, { strokeDashoffset: 0, duration: REDUZIR ? 0 : duracao, delay: atraso, ease: "power3.inOut",
+                        onComplete: () => { path.style.strokeDasharray = "none"; } });
+}
+
+const svg = $("#graf"), W = 460, H = 300, m = { l: 46, r: 12, t: 10, b: 34 };
+const L = D.limiares, todas = [...Object.values(D.curvas).flat(), ...D.todos];
+const ymax = Math.max(...todas) + 0.02, ymin = -0.05;
+const x = escala(L[0], L[L.length - 1], m.l, W - m.r), y = escala(ymin, ymax, H - m.b, m.t);
+[0, 0.1, 0.2, 0.3, 0.4, 0.5].filter((v) => v <= ymax).forEach((v) => { svgEl("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v ? "rgba(255,255,255,.05)" : "rgba(255,255,255,.2)" }, svg);
+  svgEl("text", { x: m.l - 8, y: y(v) + 3, "text-anchor": "end", class: "fill-bone-500 font-mono text-[9px]" }, svg).textContent = fmt(v, 1); });
+[0.1, 0.2, 0.4, 0.6, 0.8].forEach((t) => svgEl("text", { x: x(t), y: H - m.b + 16, "text-anchor": "middle", class: "fill-bone-500 font-mono text-[9px]" }, svg).textContent = pct(t, 0));
+svgEl("text", { x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle", class: "fill-bone-400 text-[10px]" }, svg).textContent = "limiar de risco para agir";
+svgEl("text", { x: 12, y: H / 2, transform: `rotate(-90 12 ${H / 2})`, "text-anchor": "middle", class: "fill-bone-400 text-[10px]" }, svg).textContent = "benefício líquido";
+const caminho = (v) => v.map((b, i) => `${i ? "L" : "M"}${x(L[i])},${y(Math.max(b, ymin))}`).join("");
+const pTodos = svgEl("path", { d: caminho(D.todos), fill: "none", stroke: "#8f8c83", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg);
+svgEl("text", { x: x(0.07), y: y(D.todos[2]) - 8, class: "fill-bone-400 text-[10px]" }, svg).textContent = "tratar todos";
+svgEl("text", { x: W - m.r, y: y(0) - 6, "text-anchor": "end", class: "fill-bone-400 text-[10px]" }, svg).textContent = "ninguém";
+D.modelos.forEach((mod, k) => desenhar(svgEl("path", { d: caminho(D.curvas[mod]), fill: "none", stroke: D.cores[k], "stroke-width": mod === D.principal ? 2.6 : 1.6,
+  opacity: mod === D.principal ? 1 : 0.55, "stroke-linejoin": "round" }, svg), 1.2, 0.1 * k));
+const marca = svgEl("line", { y1: m.t, y2: H - m.b, stroke: "#8ef0c8", "stroke-width": 1.5 }, svg);
+const bola = svgEl("circle", { r: 5, fill: "#07090b", stroke: "#8ef0c8", "stroke-width": 2 }, svg);
+const legenda = svgEl("g", {}, svg);
+D.modelos.forEach((mod, k) => { svgEl("rect", { x: W - 170, y: m.t + 4 + k * 15, width: 10, height: 3, rx: 1.5, fill: D.cores[k] }, legenda);
+  svgEl("text", { x: W - 155, y: m.t + 8 + k * 15, class: "fill-bone-300 text-[10px]" }, legenda).textContent = mod; });
+
+// 100 pacientes (grade de pontos) — a cor de cada ponto muda com o limiar
+$("#pm").textContent = D.principal;
+const TIPOS = [["VP", "UTI sinalizada", COR.uti, "verdadeiro positivo"], ["FP", "alarme falso", "#f2b38f", "falso positivo"],
+               ["VN", "sem UTI, não sinalizado", COR.alta, "verdadeiro negativo"], ["FN", "UTI não sinalizada", "#4e4c47", "falso negativo"]];
+const pontos = Array.from({ length: 100 }, () => { const d = document.createElement("div"); d.className = "aspect-square rounded-full"; $("#pontos").append(d); return d; });
+$("#quad").innerHTML = TIPOS.map(([k, rot, c, longo]) => `<div class="rounded-2xl border border-line p-3"><div class="flex items-center gap-2 text-[11px] text-bone-400">${bolinha(c)}${longo}</div>
+  <p class="mt-1 font-mono text-2xl tabular-nums text-bone-50" data-q="${k}">0</p><p class="text-[10px] text-bone-500">${rot} · de ${D.n}</p></div>`).join("");
+const atual = { VP: 0, FP: 0, VN: 0, FN: 0 };
+const lim = $("#lim"); lim.max = L.length - 1; lim.value = L.findIndex((t) => Math.abs(t - 0.3) < 1e-6);
+function atualizar() {
+  const i = +lim.value, t = L[i], c = D.contagens[i];
+  $("#lim-v").textContent = pct(t, 0);
+  gsap.to(marca, { attr: { x1: x(t), x2: x(t) }, duration: 0.25 });
+  gsap.to(bola, { attr: { cx: x(t), cy: y(Math.max(D.curvas[D.principal][i], ymin)) }, duration: 0.25 });
+  TIPOS.forEach(([k], j) => { const o = { v: atual[k] }; gsap.to(o, { v: c[j], duration: 0.4, onUpdate: () => ($(`[data-q="${k}"]`).textContent = Math.round(o.v)) }); atual[k] = c[j]; });
+  // distribui 100 pontos proporcionalmente (maiores restos)
+  const brutos = c.map((v) => (v / D.n) * 100), base = brutos.map(Math.floor);
+  let resto = 100 - base.reduce((a, b) => a + b, 0);
+  brutos.map((v, j) => [v - base[j], j]).sort((a, b) => b[0] - a[0]).slice(0, resto).forEach(([, j]) => base[j]++);
+  let k = 0;
+  base.forEach((q, j) => { for (let r = 0; r < q; r++) { const el = pontos[k++]; if (el.dataset.t !== String(j)) { el.dataset.t = j;
+    Motion.animate(el, { backgroundColor: TIPOS[j][2], scale: [0.6, 1] }, { duration: 0.35, delay: k * 0.003 }); } } });
+  const odds = t / (1 - t);
+  $("#trade").innerHTML = `Agir a partir de ${pct(t, 0)} = aceitar até <b class="text-bone-100">${fmt(1 / odds, 1)}</b> alarmes falsos por paciente grave detectado.
+    BL do modelo: <b class="text-bone-100">${fmt(D.curvas[D.principal][i], 3)}</b> · tratar todos: ${fmt(D.todos[i], 3)}.`;
+}
+lim.addEventListener("input", atualizar);
+atualizar(); icones(); revelar();
+
+</script>
+</body>
+</html>

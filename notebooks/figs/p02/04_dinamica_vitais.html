@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinâmica dos sinais vitais</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --color-ink-950: #07090b; --color-ink-900: #0c0f12; --color-ink-800: #141920;
+    --color-bone-50: #f3f1ea; --color-bone-100: #e4e1d8; --color-bone-200: #cfccc2;
+    --color-bone-300: #b3b0a6; --color-bone-400: #8f8c83; --color-bone-500: #6f6c65;
+    --color-signal: #8ef0c8; --color-coral: #ff7a59; --color-line: rgb(255 255 255 / 0.08);
+    --color-alta: #338ced; --color-uti: #e76624; --color-verde: #00a888;
+  }
+  @layer base {
+    html { background: var(--color-ink-950); color: var(--color-bone-100); color-scheme: dark;
+           -webkit-font-smoothing: antialiased; font-family: var(--font-sans); }
+    ::selection { background: rgb(142 240 200 / 0.3); }
+  }
+  @utility card { @apply rounded-3xl border border-line bg-white/[0.025]; }
+  @utility eyebrow { @apply font-mono text-[10px] uppercase tracking-[0.18em] text-bone-500; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  input[type=range] { accent-color: var(--color-signal); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@15.0.3/dist/motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@1.92.0/dist/umd/lucide.min.js"></script>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body class="min-h-screen bg-ink-950 p-4 antialiased sm:p-5">
+
+<section class="card p-6" data-revelar>
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div><p class="eyebrow flex items-center gap-2"><i data-lucide="activity" class="size-3.5"></i> Sinais vitais antes da UTI</p>
+      <p class="mt-1 text-sm text-bone-300">mediana (linha) e intervalo interquartil (faixa) · escala normalizada −1 a 1</p></div>
+    <div class="flex items-center gap-4 text-xs text-bone-300">
+      <span class="flex items-center gap-1.5"><span class="h-0.5 w-4 rounded bg-alta"></span>nunca UTI</span>
+      <span class="flex items-center gap-1.5"><span class="h-0.5 w-4 rounded bg-uti"></span>vai para a UTI</span>
+      <div id="seg"></div>
+    </div>
+  </div>
+  <div id="grade" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+</section>
+
+<script id="dados" type="application/json">{"janelas":["0–2 h","2–4 h","4–6 h","6–12 h","> 12 h"],"sinais":[{"nome":"Pressão diastólica","grupos":[[[-0.16049,0.02469,0.16049,52],[-0.16049,-0.03704,0.18519,73],[-0.18519,0.03704,0.08642,99],[-0.16049,-0.07613,0.08642,150],[-0.12478,-0.03527,0.05922,189]],[[-0.33333,-0.14815,0.0679,60],[-0.2963,-0.06173,0.08642,60],[-0.19753,-0.16049,0.0823,43],[-0.37809,-0.14815,0.08642,52],null]],"p0":0.00346},{"nome":"Pressão sistólica","grupos":[[[-0.44615,-0.33462,-0.16923,52],[-0.53846,-0.38462,-0.23077,73],[-0.52308,-0.36923,-0.23077,99],[-0.53846,-0.38462,-0.23077,150],[-0.50456,-0.43205,-0.30849,189]],[[-0.57115,-0.36923,-0.14615,60],[-0.50769,-0.37692,-0.08846,60],[-0.53846,-0.38462,-0.21282,43],[-0.53846,-0.38462,-0.23077,52],null]],"p0":0.54961},{"nome":"Frequência cardíaca","grupos":[[[-0.32075,-0.18868,0.01258,49],[-0.41038,-0.30818,-0.11321,74],[-0.45283,-0.30189,-0.14623,100],[-0.41509,-0.29497,-0.15566,154],[-0.40739,-0.29434,-0.20433,189]],[[-0.48349,-0.30189,-0.0283,60],[-0.4434,-0.31132,-0.17453,62],[-0.38679,-0.26415,-0.10377,43],[-0.43082,-0.32075,-0.12264,54],null]],"p0":0.07274},{"nome":"Frequência respiratória","grupos":[[[-0.59322,-0.52542,-0.45763,46],[-0.59322,-0.52542,-0.52542,64],[-0.59322,-0.52542,-0.45763,93],[-0.59322,-0.52542,-0.52542,149],[-0.55291,-0.53167,-0.50785,189]],[[-0.59322,-0.45763,-0.32203,50],[-0.59322,-0.48023,-0.38983,51],[-0.52542,-0.52542,-0.38983,37],[-0.59322,-0.52542,-0.4322,51],null]],"p0":0.03483},{"nome":"Temperatura","grupos":[[[-0.10714,0.07143,0.25,48],[-0.09821,0.05357,0.21429,74],[-0.10268,0.10714,0.24107,98],[-0.10714,0.03571,0.2433,160],[-0.08818,0.00137,0.09538,189]],[[-0.0625,0.14286,0.38393,50],[-0.03571,0.17857,0.38095,57],[-0.0625,0.10714,0.43304,46],[-0.10714,0.17857,0.31429,57],null]],"p0":0.23434},{"nome":"Saturação de O₂","grupos":[[[0.73684,0.78947,0.84211,48],[0.73684,0.78947,0.84211,73],[0.68421,0.78947,0.84211,99],[0.68421,0.76316,0.81579,161],[0.69355,0.73287,0.80092,189]],[[0.57895,0.73684,0.84211,58],[0.68421,0.78947,0.84211,61],[0.63158,0.68421,0.75,42],[0.60526,0.68421,0.78947,57],null]],"p0":0.08694}]}</script>
+<script type="module">
+
+const D = JSON.parse(document.getElementById("dados").textContent);
+const REDUZIR = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const fmt = (v, d = 0) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v, d = 1) => fmt(v * 100, d) + "%";
+const COR = {"alta": "#338ced", "uti": "#e76624", "verde": "#00a888", "ambar": "#d28e05", "violeta": "#9887ef", "sinal": "#8ef0c8", "coral": "#ff7a59"};
+gsap.registerPlugin(ScrollTrigger);
+const icones = () => lucide.createIcons({ attrs: { "stroke-width": 1.75 } });
+
+/** Contador animado (GSAP) com números em pt-BR. */
+function contar(el, alvo, casas = 0, sufixo = "", duracao = 1.4) {
+  const o = { v: 0 };
+  gsap.to(o, { v: alvo, duration: REDUZIR ? 0 : duracao, ease: "expo.out",
+               onUpdate: () => (el.textContent = fmt(o.v, casas) + sufixo) });
+}
+/** Entrada em cascata dos elementos marcados com data-revelar. */
+function revelar(raiz = document) {
+  gsap.from($$("[data-revelar]", raiz), { y: 18, opacity: 0, duration: REDUZIR ? 0 : 0.7, ease: "expo.out", stagger: 0.05 });
+}
+
+/* Tooltip único, reaproveitado por todos os gráficos */
+const _tip = document.createElement("div");
+_tip.className = "pointer-events-none fixed z-50 max-w-72 rounded-2xl border border-line bg-ink-900/95 px-3 py-2 text-xs leading-relaxed text-bone-100 shadow-2xl backdrop-blur-xl";
+_tip.style.opacity = 0;
+document.body.append(_tip);
+function dica(conteudo, x, y) {
+  if (!conteudo) { _tip.style.opacity = 0; return; }
+  _tip.innerHTML = conteudo; _tip.style.opacity = 1;
+  const r = _tip.getBoundingClientRect();
+  _tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - r.width - 8)) + "px";
+  _tip.style.top = (y + 16 + r.height > innerHeight ? y - r.height - 10 : y + 16) + "px";
+}
+const bolinha = (cor) => `<span style="display:inline-block;width:8px;height:8px;border-radius:9px;background:${cor};margin-right:6px"></span>`;
+
+/** Controle segmentado com a pílula ativa deslizando em mola (Motion). */
+function segmentado(host, opcoes, inicial, aoMudar) {
+  host.className = "relative inline-flex rounded-full border border-line bg-white/[0.03] p-1";
+  const pilula = document.createElement("span");
+  pilula.className = "absolute top-1 bottom-1 rounded-full bg-bone-50";
+  host.append(pilula);
+  const botoes = opcoes.map(([valor, rotulo]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = rotulo; b.dataset.valor = valor;
+    b.className = "relative z-10 rounded-full px-3.5 py-1.5 text-xs font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-signal/70";
+    b.addEventListener("click", () => escolher(valor));
+    host.append(b);
+    return b;
+  });
+  function escolher(valor, instantaneo = false) {
+    botoes.forEach((b) => {
+      const ativo = b.dataset.valor === String(valor);
+      b.classList.toggle("text-ink-950", ativo);
+      b.classList.toggle("text-bone-300", !ativo);
+      b.setAttribute("aria-pressed", ativo);
+      if (ativo) {
+        const alvo = { x: b.offsetLeft - 4, width: b.offsetWidth };
+        if (instantaneo || REDUZIR) { pilula.style.transform = `translateX(${alvo.x}px)`; pilula.style.width = alvo.width + "px"; }
+        else Motion.animate(pilula, alvo, { type: "spring", stiffness: 520, damping: 40 });
+        pilula.style.left = "4px";
+      }
+    });
+    aoMudar?.(valor);
+  }
+  requestAnimationFrame(() => escolher(inicial, true));
+  return escolher;
+}
+
+/** Lenis num painel com rolagem própria; nas pontas, a rolagem volta para o notebook. */
+function lenisLocal(wrapper, content) {
+  const lenis = new Lenis({ wrapper, content, autoRaf: false, smoothWheel: true, lerp: 0.12 });
+  lenis.on("scroll", ScrollTrigger.update);
+  gsap.ticker.add((t) => lenis.raf(t * 1000));
+  gsap.ticker.lagSmoothing(0);
+  addEventListener("wheel", (e) => {
+    if (!wrapper.contains(e.target)) return;
+    const topo = wrapper.scrollTop <= 0 && e.deltaY < 0;
+    const fim = wrapper.scrollTop + wrapper.clientHeight >= wrapper.scrollHeight - 1 && e.deltaY > 0;
+    if (topo || fim) e.stopImmediatePropagation();   // Lenis não vê o evento → o navegador encadeia a rolagem
+  }, { capture: true, passive: true });
+  return lenis;
+}
+
+/* Microinteração: todo botão "afunda" 4 % ao ser pressionado e volta com mola. */
+addEventListener("pointerdown", (e) => {
+  const b = e.target.closest("button");
+  if (!b || REDUZIR) return;
+  Motion.animate(b, { scale: 0.96 }, { duration: 0.08 }).finished.then(() =>
+    Motion.animate(b, { scale: 1 }, { type: "spring", stiffness: 600, damping: 22 }));
+});
+
+/* Utilidades de SVG para os gráficos 2D */
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs = {}, pai) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  pai?.append(el);
+  return el;
+}
+const escala = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
+/** Desenha a curva com o traço "correndo" (GSAP sobre stroke-dashoffset). */
+function desenhar(path, duracao = 1.1, atraso = 0) {
+  const L = path.getTotalLength();
+  path.style.strokeDasharray = L; path.style.strokeDashoffset = REDUZIR ? 0 : L;
+  gsap.to(path.style, { strokeDashoffset: 0, duration: REDUZIR ? 0 : duracao, delay: atraso, ease: "power3.inOut",
+                        onComplete: () => { path.style.strokeDasharray = "none"; } });
+}
+
+const cores = [COR.alta, COR.uti];
+const W = 300, H = 150, m = { l: 30, r: 10, t: 12, b: 24 };
+const x = (i) => m.l + i * ((W - m.l - m.r) / (D.janelas.length - 1));
+const graficos = D.sinais.map((s) => {
+  const card = document.createElement("div");
+  card.className = "rounded-2xl border border-line bg-white/[0.015] p-4 transition-colors hover:border-white/20";
+  card.innerHTML = `<div class="flex items-baseline justify-between"><p class="text-sm font-medium text-bone-100">${s.nome}</p>
+    <p class="font-mono text-[10px] text-bone-500">0–2 h: p ${s.p0 < 0.001 ? "< 0,001" : "= " + fmt(s.p0, 3)}</p></div>`;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "mt-2 w-full overflow-visible" }, card);
+  $("#grade").append(card);
+  const vals = s.grupos.flat().filter(Boolean).flatMap((p) => [p[0], p[2]]);
+  const y = escala(Math.min(...vals) - 0.05, Math.max(...vals) + 0.05, H - m.b, m.t);
+  [0, 0.5, 1].forEach((t) => { const v = Math.min(...vals) + t * (Math.max(...vals) - Math.min(...vals));
+    svgEl("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: "rgba(255,255,255,.05)" }, svg);
+    svgEl("text", { x: m.l - 6, y: y(v) + 3, "text-anchor": "end", class: "fill-bone-500 font-mono text-[8px]" }, svg).textContent = fmt(v, 2); });
+  D.janelas.forEach((j, i) => svgEl("text", { x: x(i), y: H - 6, "text-anchor": "middle", class: "fill-bone-500 text-[9px]" }, svg).textContent = j);
+  const camadas = s.grupos.map((pts, g) => {
+    const ok = pts.map((p, i) => [p, i]).filter(([p]) => p);
+    const faixa = svgEl("path", { d: ok.map(([p, i], k) => `${k ? "L" : "M"}${x(i)},${y(p[2])}`).join("") +
+      ok.slice().reverse().map(([p, i]) => `L${x(i)},${y(p[0])}`).join("") + "Z", fill: cores[g], opacity: 0.12 }, svg);
+    const linha = svgEl("path", { d: ok.map(([p, i], k) => `${k ? "L" : "M"}${x(i)},${y(p[1])}`).join(""), fill: "none",
+      stroke: cores[g], "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
+    const pontos = ok.map(([p, i]) => svgEl("circle", { cx: x(i), cy: y(p[1]), r: 3.5, fill: "#07090b", stroke: cores[g], "stroke-width": 2 }, svg));
+    return { faixa, linha, pontos };
+  });
+  // hover por janela: crosshair + tooltip com mediana, IQR e n de cada grupo
+  const cruz = svgEl("line", { y1: m.t, y2: H - m.b, stroke: "rgba(255,255,255,.25)", "stroke-dasharray": "3 3", opacity: 0 }, svg);
+  D.janelas.forEach((j, i) => {
+    const alvo = svgEl("rect", { x: x(i) - 26, y: 0, width: 52, height: H, fill: "transparent" }, svg);
+    alvo.addEventListener("pointermove", (e) => {
+      cruz.setAttribute("x1", x(i)); cruz.setAttribute("x2", x(i)); cruz.setAttribute("opacity", 1);
+      dica(`<b>${s.nome}</b> · ${j}<br>` + s.grupos.map((pts, g) => pts[i]
+        ? `${bolinha(cores[g])}${g ? "UTI" : "sem UTI"}: <b>${fmt(pts[i][1], 2)}</b> <span style="opacity:.6">[${fmt(pts[i][0], 2)}; ${fmt(pts[i][2], 2)}] n=${pts[i][3]}</span>`
+        : `${bolinha(cores[g])}${g ? "UTI" : "sem UTI"}: poucos dados`).join("<br>"), e.clientX, e.clientY);
+    });
+    alvo.addEventListener("pointerleave", () => { cruz.setAttribute("opacity", 0); dica(null); });
+  });
+  return camadas;
+});
+// Desenho em sequência (ScrollTrigger dispara quando o painel entra na tela)
+ScrollTrigger.create({ trigger: "#grade", start: "top 85%", once: true, onEnter: () =>
+  graficos.forEach((c, k) => c.forEach((cam, g) => { desenhar(cam.linha, 1, k * 0.08 + g * 0.15);
+    gsap.from(cam.faixa, { opacity: 0, duration: 0.8, delay: k * 0.08 + 0.3 });
+    gsap.from(cam.pontos, { attr: { r: 0 }, duration: 0.4, stagger: 0.05, delay: k * 0.08 + 0.5, ease: "back.out(3)" }); })) });
+segmentado($("#seg"), [["ambos", "Ambos"], ["0", "Sem UTI"], ["1", "UTI"]], "ambos", (v) =>
+  graficos.forEach((c) => c.forEach((cam, g) => gsap.to([cam.faixa, cam.linha, ...cam.pontos], { opacity: v === "ambos" || v === String(g) ? 1 : 0.08, duration: 0.35 }))));
+icones(); revelar();
+
+</script>
+</body>
+</html>

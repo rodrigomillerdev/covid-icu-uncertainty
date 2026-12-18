@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vazamento temporal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --color-ink-950: #07090b; --color-ink-900: #0c0f12; --color-ink-800: #141920;
+    --color-bone-50: #f3f1ea; --color-bone-100: #e4e1d8; --color-bone-200: #cfccc2;
+    --color-bone-300: #b3b0a6; --color-bone-400: #8f8c83; --color-bone-500: #6f6c65;
+    --color-signal: #8ef0c8; --color-coral: #ff7a59; --color-line: rgb(255 255 255 / 0.08);
+    --color-alta: #338ced; --color-uti: #e76624; --color-verde: #00a888;
+  }
+  @layer base {
+    html { background: var(--color-ink-950); color: var(--color-bone-100); color-scheme: dark;
+           -webkit-font-smoothing: antialiased; font-family: var(--font-sans); }
+    ::selection { background: rgb(142 240 200 / 0.3); }
+  }
+  @utility card { @apply rounded-3xl border border-line bg-white/[0.025]; }
+  @utility eyebrow { @apply font-mono text-[10px] uppercase tracking-[0.18em] text-bone-500; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  input[type=range] { accent-color: var(--color-signal); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@15.0.3/dist/motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@1.92.0/dist/umd/lucide.min.js"></script>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body class="min-h-screen bg-ink-950 p-4 antialiased sm:p-5">
+
+<div class="grid gap-3 lg:grid-cols-12">
+  <section class="card p-6 lg:col-span-7" data-revelar>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="eyebrow flex items-center gap-2"><i data-lucide="shield-alert" class="size-3.5"></i> De onde vêm os valores da admissão</p>
+      <div id="seg"></div>
+    </div>
+    <svg id="fluxo" class="mt-5 w-full overflow-visible" viewBox="0 0 560 230" role="img" aria-label="Fluxo de valores das janelas futuras para a janela de admissão"></svg>
+    <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+      <div class="rounded-2xl border border-line p-3"><p class="font-mono text-xl tabular-nums text-bone-50" id="n-vazias">0</p><p class="text-[11px] text-bone-400">células vazias em 0–2 h</p></div>
+      <div class="rounded-2xl border border-line p-3"><p class="font-mono text-xl tabular-nums text-bone-50" id="n-futuro">0</p><p class="text-[11px] text-bone-400">preenchidas com o futuro</p></div>
+      <div class="rounded-2xl border border-uti/40 bg-uti/[0.06] p-3"><p class="font-mono text-xl tabular-nums text-uti" id="n-uti">0</p><p class="text-[11px] text-bone-400">medidas já dentro da UTI</p></div>
+    </div>
+  </section>
+  <section class="card p-6 lg:col-span-5" data-revelar>
+    <p class="eyebrow flex items-center gap-2"><i data-lucide="chart-no-axes-column" class="size-3.5"></i> AUROC · validação 5 × 5</p>
+    <div id="barras" class="mt-5 space-y-5"></div>
+    <p id="nota" class="mt-5 text-xs leading-relaxed text-bone-400"></p>
+  </section>
+</div>
+
+<script id="dados" type="application/json">{"janelas":["0–2 h","2–4 h","4–6 h","6–12 h","> 12 h"],"de_janela":[9018,3828,2604,336],"total":29652,"vazias":15903,"futuro":15786,"da_uti":1926,"modelos":["Regressão logística","Random forest","Gradient boosting"],"cores":["#338ced","#00a888","#e76624"],"auc":{"Regressão logística":{"Receita do Kaggle":[0.74825,0.00775],"Só o passado":[0.69136,0.01329]},"Random forest":{"Receita do Kaggle":[0.806,0.00207],"Só o passado":[0.74546,0.00765]},"Gradient boosting":{"Receita do Kaggle":[0.77876,0.01277],"Só o passado":[0.74189,0.01032]}}}</script>
+<script type="module">
+
+const D = JSON.parse(document.getElementById("dados").textContent);
+const REDUZIR = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const fmt = (v, d = 0) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v, d = 1) => fmt(v * 100, d) + "%";
+const COR = {"alta": "#338ced", "uti": "#e76624", "verde": "#00a888", "ambar": "#d28e05", "violeta": "#9887ef", "sinal": "#8ef0c8", "coral": "#ff7a59"};
+gsap.registerPlugin(ScrollTrigger);
+const icones = () => lucide.createIcons({ attrs: { "stroke-width": 1.75 } });
+
+/** Contador animado (GSAP) com números em pt-BR. */
+function contar(el, alvo, casas = 0, sufixo = "", duracao = 1.4) {
+  const o = { v: 0 };
+  gsap.to(o, { v: alvo, duration: REDUZIR ? 0 : duracao, ease: "expo.out",
+               onUpdate: () => (el.textContent = fmt(o.v, casas) + sufixo) });
+}
+/** Entrada em cascata dos elementos marcados com data-revelar. */
+function revelar(raiz = document) {
+  gsap.from($$("[data-revelar]", raiz), { y: 18, opacity: 0, duration: REDUZIR ? 0 : 0.7, ease: "expo.out", stagger: 0.05 });
+}
+
+/* Tooltip único, reaproveitado por todos os gráficos */
+const _tip = document.createElement("div");
+_tip.className = "pointer-events-none fixed z-50 max-w-72 rounded-2xl border border-line bg-ink-900/95 px-3 py-2 text-xs leading-relaxed text-bone-100 shadow-2xl backdrop-blur-xl";
+_tip.style.opacity = 0;
+document.body.append(_tip);
+function dica(conteudo, x, y) {
+  if (!conteudo) { _tip.style.opacity = 0; return; }
+  _tip.innerHTML = conteudo; _tip.style.opacity = 1;
+  const r = _tip.getBoundingClientRect();
+  _tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - r.width - 8)) + "px";
+  _tip.style.top = (y + 16 + r.height > innerHeight ? y - r.height - 10 : y + 16) + "px";
+}
+const bolinha = (cor) => `<span style="display:inline-block;width:8px;height:8px;border-radius:9px;background:${cor};margin-right:6px"></span>`;
+
+/** Controle segmentado com a pílula ativa deslizando em mola (Motion). */
+function segmentado(host, opcoes, inicial, aoMudar) {
+  host.className = "relative inline-flex rounded-full border border-line bg-white/[0.03] p-1";
+  const pilula = document.createElement("span");
+  pilula.className = "absolute top-1 bottom-1 rounded-full bg-bone-50";
+  host.append(pilula);
+  const botoes = opcoes.map(([valor, rotulo]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = rotulo; b.dataset.valor = valor;
+    b.className = "relative z-10 rounded-full px-3.5 py-1.5 text-xs font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-signal/70";
+    b.addEventListener("click", () => escolher(valor));
+    host.append(b);
+    return b;
+  });
+  function escolher(valor, instantaneo = false) {
+    botoes.forEach((b) => {
+      const ativo = b.dataset.valor === String(valor);
+      b.classList.toggle("text-ink-950", ativo);
+      b.classList.toggle("text-bone-300", !ativo);
+      b.setAttribute("aria-pressed", ativo);
+      if (ativo) {
+        const alvo = { x: b.offsetLeft - 4, width: b.offsetWidth };
+        if (instantaneo || REDUZIR) { pilula.style.transform = `translateX(${alvo.x}px)`; pilula.style.width = alvo.width + "px"; }
+        else Motion.animate(pilula, alvo, { type: "spring", stiffness: 520, damping: 40 });
+        pilula.style.left = "4px";
+      }
+    });
+    aoMudar?.(valor);
+  }
+  requestAnimationFrame(() => escolher(inicial, true));
+  return escolher;
+}
+
+/** Lenis num painel com rolagem própria; nas pontas, a rolagem volta para o notebook. */
+function lenisLocal(wrapper, content) {
+  const lenis = new Lenis({ wrapper, content, autoRaf: false, smoothWheel: true, lerp: 0.12 });
+  lenis.on("scroll", ScrollTrigger.update);
+  gsap.ticker.add((t) => lenis.raf(t * 1000));
+  gsap.ticker.lagSmoothing(0);
+  addEventListener("wheel", (e) => {
+    if (!wrapper.contains(e.target)) return;
+    const topo = wrapper.scrollTop <= 0 && e.deltaY < 0;
+    const fim = wrapper.scrollTop + wrapper.clientHeight >= wrapper.scrollHeight - 1 && e.deltaY > 0;
+    if (topo || fim) e.stopImmediatePropagation();   // Lenis não vê o evento → o navegador encadeia a rolagem
+  }, { capture: true, passive: true });
+  return lenis;
+}
+
+/* Microinteração: todo botão "afunda" 4 % ao ser pressionado e volta com mola. */
+addEventListener("pointerdown", (e) => {
+  const b = e.target.closest("button");
+  if (!b || REDUZIR) return;
+  Motion.animate(b, { scale: 0.96 }, { duration: 0.08 }).finished.then(() =>
+    Motion.animate(b, { scale: 1 }, { type: "spring", stiffness: 600, damping: 22 }));
+});
+
+/* Utilidades de SVG para os gráficos 2D */
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs = {}, pai) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  pai?.append(el);
+  return el;
+}
+const escala = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
+/** Desenha a curva com o traço "correndo" (GSAP sobre stroke-dashoffset). */
+function desenhar(path, duracao = 1.1, atraso = 0) {
+  const L = path.getTotalLength();
+  path.style.strokeDasharray = L; path.style.strokeDashoffset = REDUZIR ? 0 : L;
+  gsap.to(path.style, { strokeDashoffset: 0, duration: REDUZIR ? 0 : duracao, delay: atraso, ease: "power3.inOut",
+                        onComplete: () => { path.style.strokeDasharray = "none"; } });
+}
+
+const svg = $("#fluxo"), xs = D.janelas.map((_, i) => 50 + i * 115), yN = 150;
+const maxF = Math.max(...D.de_janela, 1);
+const arcos = [];
+D.janelas.forEach((j, i) => {
+  if (i > 0) {
+    const n = D.de_janela[i - 1], larg = 2 + (n / maxF) * 22, alt = 30 + i * 22;
+    const p = svgEl("path", { d: `M${xs[i]},${yN - 22} C${xs[i]},${yN - 22 - alt * 1.6} ${xs[0]},${yN - 22 - alt * 1.6} ${xs[0]},${yN - 22}`,
+      fill: "none", stroke: i >= 3 ? COR.uti : COR.coral, "stroke-width": larg, "stroke-linecap": "round", opacity: 0.55 }, svg);
+    p.addEventListener("pointermove", (e) => dica(`<b>${fmt(n)}</b> células copiadas de <b>${j}</b> para 0–2 h`, e.clientX, e.clientY));
+    p.addEventListener("pointerleave", () => dica(null));
+    arcos.push(p);
+  }
+  const g = svgEl("g", {}, svg);
+  svgEl("rect", { x: xs[i] - 42, y: yN - 20, width: 84, height: 40, rx: 14, fill: i ? "rgba(255,255,255,.04)" : "rgba(142,240,200,.12)",
+                  stroke: i ? "rgba(255,255,255,.1)" : "#8ef0c8" }, g);
+  svgEl("text", { x: xs[i], y: yN + 5, "text-anchor": "middle", class: "fill-bone-100 text-[12px] font-semibold" }, g).textContent = j;
+  svgEl("text", { x: xs[i], y: yN + 42, "text-anchor": "middle", class: "fill-bone-500 font-mono text-[9px]" }, g).textContent =
+    i ? "futuro" : "decisão aqui";
+});
+svgEl("line", { x1: 8, x2: 552, y1: yN + 60, y2: yN + 60, stroke: "rgba(255,255,255,.1)" }, svg);
+svgEl("text", { x: 552, y: yN + 75, "text-anchor": "end", class: "fill-bone-500 text-[10px]" }, svg).textContent = "tempo desde a admissão →";
+arcos.forEach((a, i) => desenhar(a, 1.2, 0.2 + i * 0.15));
+// Partículas: GSAP percorre cada arco de trás para frente (o valor "voltando no tempo")
+const particulas = arcos.map((a) => {
+  const c = svgEl("circle", { r: 3, fill: "#f3f1ea" }, svg); const L = a.getTotalLength(); const o = { t: 0 };
+  const tw = gsap.to(o, { t: 1, duration: 2.4, repeat: -1, ease: "none", delay: Math.random(), onUpdate: () => {
+    const pt = a.getPointAtLength(o.t * L); c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y); } });
+  return { c, tw };
+});
+contar($("#n-vazias"), D.vazias); contar($("#n-futuro"), D.futuro); contar($("#n-uti"), D.da_uti);
+
+// Barras de AUROC dos dois cenários
+const cen = ["Receita do Kaggle", "Só o passado"];
+const x = escala(0.5, 0.9, 0, 100);
+$("#barras").innerHTML = D.modelos.map((m, i) => `
+  <div><p class="mb-2 flex items-center text-sm text-bone-100">${bolinha(D.cores[i])}${m}</p>
+  ${cen.map((c) => `<div class="mb-1.5 grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-2 text-xs" data-cen="${c}">
+     <span class="text-bone-400">${c === cen[0] ? "Kaggle (bfill)" : "só passado"}</span>
+     <div class="relative h-3 rounded-full bg-white/[0.05]"><div class="barra absolute inset-y-0 left-0 rounded-full" style="width:0;background:${D.cores[i]};opacity:${c === cen[0] ? 0.45 : 1}"
+       data-w="${x(D.auc[m][c][0])}"></div>
+       <div class="absolute top-1/2 h-px -translate-y-1/2 bg-bone-100" style="left:${x(D.auc[m][c][0] - D.auc[m][c][1])}%;width:${x(D.auc[m][c][0] + D.auc[m][c][1]) - x(D.auc[m][c][0] - D.auc[m][c][1])}%"></div></div>
+     <span class="text-right font-mono tabular-nums text-bone-100">${fmt(D.auc[m][c][0], 3)}</span></div>`).join("")}
+  </div>`).join("") + `<p class="font-mono text-[10px] text-bone-500">eixo de 0,50 a 0,90 · traço = ±1 desvio-padrão entre repetições</p>`;
+$$(".barra").forEach((b, i) => Motion.animate(b, { width: b.dataset.w + "%" }, { delay: 0.3 + i * 0.08, type: "spring", stiffness: 70, damping: 16 }));
+const infl = D.modelos.map((m) => D.auc[m][cen[0]][0] - D.auc[m][cen[1]][0]);
+$("#nota").innerHTML = `A receita do Kaggle infla a AUROC em <b class="text-bone-100">+${fmt(Math.min(...infl), 3)} a +${fmt(Math.max(...infl), 3)}</b>.
+  Daqui em diante, o notebook usa só o passado.`;
+
+segmentado($("#seg"), [["kaggle", "Receita do Kaggle"], ["passado", "Só o passado"]], "kaggle", (v) => {
+  const ver = v === "kaggle";
+  arcos.forEach((a) => gsap.to(a, { opacity: ver ? 0.55 : 0.04, duration: 0.5 }));
+  particulas.forEach(({ c, tw }) => { c.style.opacity = ver ? 1 : 0; ver ? tw.resume() : tw.pause(); });
+  $$("[data-cen]").forEach((l) => gsap.to(l, { opacity: (l.dataset.cen === cen[0]) === ver ? 1 : 0.35, duration: 0.4 }));
+});
+icones(); revelar();
+
+</script>
+</body>
+</html>
